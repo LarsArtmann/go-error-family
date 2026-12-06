@@ -140,6 +140,8 @@ Tag overrides (first): `retryable`, `transient`, `conflict`, `corruption`/`corru
 - golangci-lint pinned `v2.13.2` everywhere (ci.yml + release.yml) — keep pins in sync with the local binary; do NOT re-add `//nolint:recvcheck` (v2.13.2 doesn't fire it).
 - Go directives are per-module TRUE DEPENDENCY FLOORS (v0.10.2) — root/diagnose/agent/git/postgres at `go 1.26`, bridge/examples at `go 1.26.0` (dep-forced by x/text v0.42.0), go.work at `go 1.26.7` (toolchain, see its comment). Do NOT normalize to a single value.
 - BuildFlow: 0 failed steps (no-cache verified); skips: `go-auto-upgrade` (jsonv1tov2 migrator), `pnpm-audit` (no lockfile at root — upstream candidate), `go-structure-linter` (embedded snapshot ignores project config; run the CLI directly), `branching-flow` (phantom analyzer ignores its own IsIgnored), `nix-hash-fix` (no vendorHash in flake). `checks.format` (treefmt: gofumpt/goimports/golines/nixfmt) green — run `nix fmt` before claiming golines-clean.
+- Plain `buildflow` is the canonical gate (`--dry-run --verbose` first); never overlap two
+  full BuildFlow runs (SQLITE_BUSY on every checkpoint).
 
 ## Known Limitations
 
