@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
-    "@astrojs/starlight": "^0.42.10",
+    "@astrojs/starlight": "^0.43.4",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.2",
     "tailwindcss": "^4.3.5"
@@ -44,7 +44,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "html-validate": "^11.29.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "brace-expansion": "5.0.6"
