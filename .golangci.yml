@@ -157,6 +157,7 @@ linters:
         - os/exec.ExitError
         - net.Dialer
         - github.com/larsartmann/go-error-family.HandleConfig
+        - github.com/larsartmann/go-error-family.LogConfig
         - github.com/larsartmann/go-error-family.HandleResult
         - github.com/larsartmann/go-error-family.MessageTemplate
         - github.com/larsartmann/go-error-family.RetryPolicy
