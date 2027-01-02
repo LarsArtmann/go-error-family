@@ -6,6 +6,21 @@ import (
 	"log/slog"
 )
 
+// LogConfig shapes the one structured record that [LogErrorWithConfig] emits
+// for an error. The classification attributes — family, code, retryable,
+// exit_code and every error-context key (prefixed with "context.") — always
+// come from the library; the config only decides what surrounds them. The
+// zero value reproduces [LogErrorContext].
+type LogConfig struct {
+	// Message is the slog message. Empty keeps err.Error().
+	Message string
+
+	// Attrs are appended after the classification attributes. Do not reuse
+	// their keys (family, code, retryable, exit_code, context.*): with a
+	// duplicate key, which value survives is up to the slog handler.
+	Attrs []slog.Attr
+}
+
 // LogError logs an error with structured fields derived from its classification:
 // family, code, retryable, exit_code, and every error-context key (prefixed with "context.").
 //
@@ -26,6 +41,24 @@ func LogError(err error, logger *slog.Logger) {
 // LogErrorContext is the context-accepting variant of [LogError], for
 // cancellation propagation and trace correlation in instrumented services.
 func LogErrorContext(ctx context.Context, err error, logger *slog.Logger) {
+	LogErrorWithConfig(ctx, err, logger, LogConfig{})
+}
+
+// LogErrorWithConfig logs an error exactly like [LogErrorContext] — the
+// classification attributes, Warn for a retryable family and Error otherwise —
+// while [LogConfig] supplies the message text and any extra attributes.
+//
+// Use it where err.Error() is the wrong message for a log reader: a classified
+// error carries its "[family:code]" prefix, which the attributes already state,
+// and a multi-error renders as a multi-line list.
+//
+//	errorfamily.LogErrorWithConfig(ctx, err, logger, errorfamily.LogConfig{
+//		Message: explain.Plain(err),
+//		Attrs:   []slog.Attr{slog.String("fix", fix)},
+//	})
+//
+// A nil error is a no-op. Pass a nil logger to use [slog.Default].
+func LogErrorWithConfig(ctx context.Context, err error, logger *slog.Logger, cfg LogConfig) {
 	if err == nil {
 		return
 	}
@@ -34,20 +67,20 @@ func LogErrorContext(ctx context.Context, err error, logger *slog.Logger) {
 		logger = slog.Default()
 	}
 
-	family := Classify(err)
-	logErrorInternal(ctx, err, logger, family, ExitCode(err))
+	logErrorInternal(ctx, err, logger, Classify(err), ExitCode(err), cfg)
 }
 
-// logErrorInternal is the shared emission path for [LogError] and the Logger
-// hook in [HandleErrorWithContext]. It accepts a pre-computed family and exit
-// code so that HandleError does not re-classify when logging alongside human
-// output.
+// logErrorInternal is the shared emission path for [LogError],
+// [LogErrorContext], [LogErrorWithConfig] and the Logger hook in
+// [HandleErrorWithContext]. It accepts a pre-computed family and exit code so
+// that HandleError does not re-classify when logging alongside human output.
 func logErrorInternal(
 	ctx context.Context,
 	err error,
 	logger *slog.Logger,
 	family Family,
 	exitCode int,
+	cfg LogConfig,
 ) {
 	attrs := []slog.Attr{
 		slog.String("family", family.String()),
@@ -62,10 +95,17 @@ func logErrorInternal(
 		}
 	}
 
+	attrs = append(attrs, cfg.Attrs...)
+
+	msg := cfg.Message
+	if msg == "" {
+		msg = err.Error()
+	}
+
 	level := slog.LevelError
 	if family.IsRetryable() {
 		level = slog.LevelWarn
 	}
 
-	logger.LogAttrs(ctx, level, err.Error(), attrs...)
+	logger.LogAttrs(ctx, level, msg, attrs...)
 }
