@@ -317,7 +317,8 @@ func (e *Error) Summary() string {
 
 // ExitCode returns the custom process exit code if one was set via [WithExitCode].
 // Returns 0 when no custom code is set, signaling callers to fall back to the
-// family-based default from [Family.ExitCode].
+// family-based default from [Family.ExitCode]. The 0 is a sentinel, not a
+// success code: never pass this value to os.Exit — call [ExitCode] instead.
 //
 // This satisfies the [ExitCoder] interface so that [ExitCode] (the package-level
 // function) can discover per-error overrides.
@@ -325,7 +326,8 @@ func (e *Error) ExitCode() int { return e.exitCode }
 
 // HTTPStatus returns the custom HTTP response status code if one was set via
 // [WithHTTPStatus]. Returns 0 when no custom status is set, signaling callers
-// to fall back to the family-based default from [Family.HTTPStatus].
+// to fall back to the family-based default from [Family.HTTPStatus]. The 0 is
+// a sentinel, not a status code: call [HTTPStatus] instead.
 //
 // This satisfies the [HTTPStatuser] interface so that [HTTPStatus] (the
 // package-level function) can discover per-error overrides.

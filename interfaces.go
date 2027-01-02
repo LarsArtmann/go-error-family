@@ -41,8 +41,19 @@ type Retryable interface {
 }
 
 // ExitCoder errors carry a custom process exit code that overrides the
-// family-based default from [Family.ExitCode]. When [ExitCode] encounters
-// an error implementing this interface with a non-zero code, that code wins.
+// family-based default from [Family.ExitCode].
+//
+// The contract has two sides, and both are about the sentinel 0:
+//
+//   - Implementations return 0 when no explicit exit code was set. The
+//     reference [Error] does: its ExitCode method is 0 unless
+//     [Error.WithExitCode] was called.
+//   - Callers must treat 0 as "no override" and fall back to the family
+//     classification — never as success. Reading this interface directly
+//     and returning the value verbatim turns real failures into exit 0.
+//
+// Use [ExitCode] instead of the interface: it applies the fallback in one
+// call, and [HandleError] resolves exit codes the same way.
 //
 // This allows individual errors to deviate from their family's canonical
 // exit code without changing the family classification itself.
@@ -52,9 +63,14 @@ type ExitCoder interface {
 }
 
 // HTTPStatuser errors carry a custom HTTP response status code that overrides
-// the family-based default from [Family.HTTPStatus]. When [HTTPStatus]
-// encounters an error implementing this interface with a non-zero status,
-// that status wins.
+// the family-based default from [Family.HTTPStatus].
+//
+// The contract mirrors [ExitCoder]: implementations return 0 when no explicit
+// status was set, and callers must treat 0 as "no override" and fall back to
+// the family classification. A 0 read verbatim is not a status code —
+// net/http panics on WriteHeader(0). Use [HTTPStatus] instead of the
+// interface: it applies the fallback in one call, and [HTTPHandler] resolves
+// statuses the same way.
 //
 // This allows individual errors to deviate from their family's canonical
 // HTTP status (e.g. a Rejection error that should be 404 Not Found instead

@@ -75,6 +75,11 @@ func IsRetryable(err error) bool {
 // code, that code is returned — allowing individual errors to override their
 // family's canonical exit code. Otherwise, the error is classified and mapped to
 // BSD sysexits.h codes via [Family.ExitCode].
+//
+// A 0 from an [ExitCoder] means "no override" (see the interface contract), so
+// this is the one-call correct way to resolve an exit code. A caller that reads
+// the interface directly gets that 0 verbatim and must apply the fallback
+// itself — which is how failed CLIs end up exiting 0.
 func ExitCode(err error) int {
 	if err == nil {
 		return 0
