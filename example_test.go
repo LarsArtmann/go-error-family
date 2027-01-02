@@ -186,9 +186,9 @@ func ExampleExitCode() {
 // slot: 0 until it is set, like (*Error).ExitCode.
 type deployError struct{ code int }
 
-func (*deployError) Error() string        { return "deploy failed" }
-func (*deployError) ErrorFamily() Family  { return Rejection }
-func (e *deployError) ExitCode() int      { return e.code }
+func (*deployError) Error() string       { return "deploy failed" }
+func (*deployError) ErrorFamily() Family { return Rejection }
+func (e *deployError) ExitCode() int     { return e.code }
 
 func ExampleExitCoder() {
 	// Reading the interface directly returns the slot verbatim: a 0 that means
