@@ -12,7 +12,9 @@ import (
 //
 //	w.WriteHeader(errorfamily.HTTPStatus(err))
 //
-// Nil errors classify as Rejection → 400; prefer checking for nil before
+// A 0 from an [HTTPStatuser] means "no override" (see the interface contract),
+// so this call never yields the invalid status 0 for a non-nil error. Nil
+// errors classify as Rejection → 400; prefer checking for nil before
 // reaching the HTTP layer.
 func HTTPStatus(err error) int {
 	if err == nil {

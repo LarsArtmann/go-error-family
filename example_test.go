@@ -182,6 +182,32 @@ func ExampleExitCode() {
 	// 5
 }
 
+// deployError implements ExitCoder on a domain type. Its code is an override
+// slot: 0 until it is set, like (*Error).ExitCode.
+type deployError struct{ code int }
+
+func (*deployError) Error() string        { return "deploy failed" }
+func (*deployError) ErrorFamily() Family  { return Rejection }
+func (e *deployError) ExitCode() int      { return e.code }
+
+func ExampleExitCoder() {
+	// Reading the interface directly returns the slot verbatim: a 0 that means
+	// "no override", not success. os.Exit(coder.ExitCode()) would exit 0 here.
+	var err error = &deployError{}
+
+	if coder, ok := errors.AsType[ExitCoder](err); ok {
+		fmt.Println("interface value:", coder.ExitCode())
+	}
+
+	// ExitCode applies the fallback the ExitCoder contract asks callers for.
+	fmt.Println("ExitCode(err):", ExitCode(err))
+	fmt.Println("ExitCode(override):", ExitCode(&deployError{code: 64}))
+	// Output:
+	// interface value: 0
+	// ExitCode(err): 1
+	// ExitCode(override): 64
+}
+
 func ExampleError_WithHTTPStatus() {
 	// Override the family-based HTTP status for a specific error.
 	// The family default for Rejection is 400 (Bad Request), but a
@@ -293,6 +319,28 @@ func ExampleLogError() {
 		WithContext("host", "db1")
 	LogError(err, logger)
 	// Output: level=WARN msg="[transient:db.timeout] query timed out" family=transient code=db.timeout retryable=true exit_code=75 context.host=db1
+}
+
+func ExampleLogErrorWithConfig() {
+	// LogErrorWithConfig emits the same classification attributes as LogError
+	// but takes the message and extra attributes from the caller, so
+	// err.Error()'s "[family:code]" prefix never reaches the log line.
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
+		ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+
+			return a
+		},
+	}))
+	err := NewRejection("user.not_found", "no such user").
+		WithContext("user_id", "42")
+	LogErrorWithConfig(context.Background(), err, logger, LogConfig{
+		Message: "user 42 not found",
+		Attrs:   []slog.Attr{slog.String("fix", "create the user")},
+	})
+	// Output: level=ERROR msg="user 42 not found" family=rejection code=user.not_found retryable=false exit_code=1 context.user_id=42 fix="create the user"
 }
 
 func ExampleHTTPHandler() {

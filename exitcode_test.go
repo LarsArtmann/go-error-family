@@ -105,6 +105,18 @@ func TestPackageExitCodeRespectsExitCoder(t *testing.T) {
 		}
 	})
 
+	t.Run("zero from an external ExitCoder is no override, not success", func(t *testing.T) {
+		t.Parallel()
+
+		// customExitError declares no family, so the fail-open default applies:
+		// the contract's "0 = fall back to the family classification" resolves
+		// to Transient's 75, never to a success exit.
+		err := fmt.Errorf("wrapped: %w", &customExitError{code: 0})
+		if got := ExitCode(err); got != 75 {
+			t.Errorf("ExitCode() = %d, want 75 (zero ExitCoder falls back, unclassified → Transient)", got)
+		}
+	})
+
 	t.Run("nil returns zero", func(t *testing.T) {
 		t.Parallel()
 
