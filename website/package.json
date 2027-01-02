@@ -36,7 +36,7 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.8",
-    "@astrojs/starlight": "^0.42.10",
+    "@astrojs/starlight": "^0.43.4",
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^7.5.8",
     "tailwindcss": "^4.3.5"
@@ -44,19 +44,11 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "html-validate": "^11.30.0",
-    "typescript": "^7.1.2"
-  },
-  "overrides": {
-    "brace-expansion": "5.0.6"
+    "typescript": "^6.0.3"
   },
   "allowScripts": {
     "esbuild@0.28.1": true,
     "sharp@0.35.3": true
   },
-  "packageManager": "pnpm@11.20.0",
-  "pnpm": {
-    "overrides": {
-      "source-map-js": "1.2.2"
-    }
-  }
+  "packageManager": "pnpm@11.20.0"
 }
