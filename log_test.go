@@ -103,6 +103,7 @@ func (h *recordingHandler) Handle(ctx context.Context, r slog.Record) error {
 	h.level = r.Level
 	h.msg = r.Message
 	h.attrs = nil
+
 	r.Attrs(func(a slog.Attr) bool {
 		h.attrs = append(h.attrs, a)
 
