@@ -160,7 +160,7 @@ func HandleErrorWithContext(ctx context.Context, err error, cfg HandleConfig) in
 	}
 
 	if cfg.Logger != nil {
-		logErrorInternal(ctx, err, cfg.Logger, family, exitCode)
+		logErrorInternal(ctx, err, cfg.Logger, family, exitCode, LogConfig{})
 	}
 
 	message := renderCLI(code, errCtx, family, cfg, reg)
