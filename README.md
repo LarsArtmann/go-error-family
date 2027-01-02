@@ -93,7 +93,7 @@ See [examples/](examples/) for runnable CLI, HTTP, custom diagnostic rule, and o
 - **Small interfaces** — `Coded`, `Classified`, `Contextual`, `Retryable`, `ExitCoder`, `HTTPStatuser` — each error type implements what it needs; the `Error` struct is just a reference implementation
 - **`Classify(err)`** — universal classification for any error (multi-error → interface → sentinels → classifiers → default)
 - **Multi-error support** — `errors.Join` + `Classify` picks the **worst** Family by severity, deterministically regardless of argument order
-- **`ExitCode(err)`** — BSD sysexits.h exit codes derived from Family (overridable per-error via `ExitCoder` interface)
+- **`ExitCode(err)`** — BSD sysexits.h exit codes derived from Family (overridable per-error via `ExitCoder` interface; a `0` from any `ExitCoder` means "no override", so resolve through `ExitCode(err)`, never through the interface directly)
 - **`Code(err)`** — one-liner error-code extraction (walks the unwrap chain for the `Coded` interface)
 - **`IsRetryable(err)`** — binary retry decision derived from Family
 - **`Family.HTTPStatus()`** — canonical family→HTTP status mapping (Rejection→400, Conflict→409, Transient→503, …)
@@ -104,7 +104,7 @@ See [examples/](examples/) for runnable CLI, HTTP, custom diagnostic rule, and o
 - **`Registry`** — injectable registry with `Clone()` for inherit-and-extend; test isolation and scoped error handling (no `t.Cleanup` needed)
 - **`RegisterStdlibDefaults(reg)`** — pre-registered classifications for common stdlib errors (context/sql/os) with documented rationale
 - **`TemplateForCode(code)`** — look up a registered message template without the full CLI pipeline (for HTTP/gRPC boundaries)
-- **`LogError(err, logger)`** — structured `log/slog` logging with family/code/retryable/context fields
+- **`LogError(err, logger)`** — structured `log/slog` logging with family/code/retryable/exit_code/context fields; `LogErrorWithConfig` adds a caller-shaped message and extra attrs
 - **`errorfamilytest`** — test assertion helpers (`AssertFamily`, `AssertCode`, `AssertRetryable`, `AssertContext`, `AssertContextMissing`, `AssertExitCode`, `AssertHTTPStatus`), each with a godoc example
 - **`HandleError(err)`** — CLI boundary handler with structured messages (What / Why / Fix / WayOut)
 - **Diagnostic rules** — deterministic checks (PostgreSQL, filesystem, network, git) that auto-discover why an error occurred and emit structured `Fix{Summary, Command}`; the `RuleSpec` data-driven pattern has a runnable godoc example
@@ -429,6 +429,25 @@ if err := run(); err != nil {
 ```
 
 `LogErrorContext(ctx, err, logger)` propagates a context for trace correlation.
+
+`LogErrorWithConfig(ctx, err, logger, LogConfig{...})` keeps the classification fields
+but takes the message and extra attributes from the caller — for when `err.Error()` is
+the wrong text for a log reader (a multi-line multi-error list, or the `[family:code]`
+prefix the attributes already state):
+
+```go
+errorfamily.LogErrorWithConfig(ctx, err, logger, errorfamily.LogConfig{
+    Message: explain.Plain(err),
+    Attrs:   []slog.Attr{slog.String("fix", fix)},
+})
+// → level=ERROR msg="user 42 not found" family=rejection code=user.not_found retryable=false exit_code=1 fix="create the user"
+```
+
+**`ExitCoder` and `HTTPStatuser` use `0` as a sentinel.** An implementation returns `0`
+when nothing is overridden and a caller must treat `0` as "no override" — never as a
+successful exit or as a status code. `ExitCode(err)` and `HTTPStatus(err)` apply that
+fallback; reading the interface with `errors.AsType` and using the value verbatim turns
+real failures into `exit 0`.
 
 ## Test Helpers
 
