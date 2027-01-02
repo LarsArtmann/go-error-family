@@ -21,7 +21,7 @@ errorfamily/          ← root module: types, constructors, classification, CLI 
   registry.go           Registry type (injectable sentinels + classifiers + templates), DefaultRegistry, NewRegistry(), TemplateForCode()
   handle.go             HandleError(), HandleErrorWithContext(), HandleErrorDetailed(), template system
   http.go               HTTPStatus(), HTTPHandler() — classify→status-code net/http middleware
-  log.go                LogError(), LogErrorContext() — structured slog logging
+  log.go                LogError(), LogErrorContext(), LogErrorWithConfig(), LogConfig — structured slog logging
   errorfamilytest/      test assertion helpers (AssertFamily, AssertCode, ...) — mirrors httptest
 
 diagnose/             ← OWN MODULE (v0.x experimental): concurrent diagnostic rules
@@ -144,6 +144,13 @@ type HTTPStatuser interface { // per-error HTTP status override (0 = use family 
 ```
 
 `*Error` implements all six. Third-party error types can implement whichever subset makes sense.
+
+**`ExitCoder` and `HTTPStatuser` use 0 as a sentinel, on both sides of the contract:** an
+implementation returns 0 when nothing is overridden, and a caller must treat 0 as "no
+override" — never as a successful exit or as a status code. Read them through
+`ExitCode(err)` / `HTTPStatus(err)`, which fall back to the family default; reading the
+interface with `errors.AsType` and returning the value verbatim turns real failures into
+`exit 0` (that is how cmdguard's exit mapping shipped silent successes).
 
 ---
 
@@ -422,8 +429,14 @@ tmpl, ok := errorfamily.TemplateForCode("db.timeout")  // registry → built-in 
 ```go
 errorfamily.LogError(err, slog.Default())
 // Transient → WARN; all others → ERROR
-// attrs: family, code, retryable, context.<key>...
+// attrs: family, code, retryable, exit_code, context.<key>...
 errorfamily.LogErrorContext(ctx, err, logger)  // propagates context
+
+// Caller-shaped message + extra attrs; the classification attrs stay:
+errorfamily.LogErrorWithConfig(ctx, err, logger, errorfamily.LogConfig{
+	Message: explain.Plain(err), // replaces err.Error() — no "[family:code]" prefix
+	Attrs:   []slog.Attr{slog.String("fix", fix)},
+})
 ```
 
 ### Configurable Handler
@@ -547,6 +560,7 @@ result, err := ag.Analyze(ctx, err, diagnosis)
 | `DiagnosticFunc` is a function type, not interface          | Avoids circular import between root and diagnose packages                                                                                                           |
 | `diagnose/` and `agent/` are separate modules               | Opt-in: skip them unless you need infrastructure debugging or AI analysis                                                                                           |
 | `HTTPStatus(nil)` returns `400`                             | Nil reaching the HTTP layer classifies as Rejection — check nil first                                                                                               |
+| `ExitCoder`/`HTTPStatuser` returning `0` means "no override" | Not success: `*Error` returns 0 unless `WithExitCode`/`WithHTTPStatus` was called. Resolve through `ExitCode(err)`/`HTTPStatus(err)`, never via `errors.AsType` directly |
 | 304 Not Modified must never be classified                   | Every family implies 4xx/5xx + retry/exit semantics a 304 doesn't have — write it, return nil                                                                       |
 | Embedding `*Error` in a custom wrapper struct won't compile | Embedded field `Error` shadows the promoted `Error()` method; own `Error()` method collides with the field name. Use `WithHTTPStatus` or a named field + forwarding |
 
